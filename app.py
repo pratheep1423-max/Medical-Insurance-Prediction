@@ -5,6 +5,7 @@ import joblib
 import os
 import base64
 from datetime import datetime
+from db import init_mysql_db, save_prediction_to_mysql, load_predictions_from_mysql
 
 # ---------------- PAGE CONFIG ----------------
 st.set_page_config(
@@ -36,9 +37,11 @@ def load_best_model_info():
 model = load_model()
 best_model_name, best_model_score = load_best_model_info()
 
+mysql_connected = init_mysql_db()
+
 # ---------------- SESSION HISTORY ----------------
 if "history" not in st.session_state:
-    st.session_state.history = []
+    st.session_state.history = load_predictions_from_mysql() if mysql_connected else []
 
 # ---------------- PREMIUM CSS ----------------
 def get_bg_base64(path="bg.jpg"):
@@ -603,7 +606,7 @@ if page == "Dashboard":
                     "region": d_region
                 }])
                 pred = float(model.predict(input_df)[0])
-                st.session_state.history.append({
+                record = {
                     "Timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
                     "Age": d_age,
                     "Gender": d_sex,
@@ -612,7 +615,9 @@ if page == "Dashboard":
                     "Smoker": d_smoker,
                     "Region": d_region,
                     "Predicted Cost ($)": round(pred, 2)
-                })
+                }
+                st.session_state.history.append(record)
+                save_prediction_to_mysql(record)
                 st.markdown(f"""
                 <div class="result-card" style="margin-top:16px; padding:24px;">
                     <div class="result-label">ESTIMATED INSURANCE COST</div>
